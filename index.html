@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>मेरा खर्च ट्रैकर</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--ink:#182033;--muted:#68738a;--accent:#6658e8;--green:#15976b;--red:#d84d62}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:system-ui,-apple-system,"Noto Sans Devanagari",sans-serif;color:var(--ink)}
+main{max-width:760px;margin:30px auto;padding:16px}.head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px}
+h1{font-size:26px;margin:0}.sub{color:var(--muted);font-size:14px;margin-top:4px}
+.pill{background:#eceaff;color:var(--accent);padding:7px 12px;border-radius:30px;font-size:12px;font-weight:700}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+.card,.panel{background:var(--card);border-radius:18px;padding:17px;box-shadow:0 5px 22px #1b24500b}
+.card small{color:var(--muted)}.amount{font-size:clamp(18px,4vw,25px);font-weight:800;margin-top:8px;overflow-wrap:anywhere}
+.green{color:var(--green)}.red{color:var(--red)}.purple{color:var(--accent)}
+.panel{margin:14px 0}.panel h2{font-size:17px;margin:0 0 14px}
+form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+input,select,button{font:inherit;border-radius:11px;padding:12px;border:1px solid #e1e5ef;background:#fff;color:var(--ink);min-width:0}
+button{background:var(--accent);color:white;border:0;font-weight:700;cursor:pointer}
+.wide{grid-column:1/-1}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.filters select{flex:1}
+ul{list-style:none;margin:0;padding:0}.item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #edf0f5}
+.item:last-child{border:0}.desc{font-weight:650}.meta{font-size:12px;color:var(--muted);margin-top:3px}
+.right{display:flex;align-items:center;gap:10px;white-space:nowrap;font-weight:750}
+.del{background:#fff0f2;color:var(--red);padding:7px 10px}
+.empty{text-align:center;color:var(--muted);padding:24px 8px}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:10px}
+@media(max-width:520px){main{margin:12px auto;padding:12px}.cards{gap:8px}.card{padding:12px}.card small{font-size:11px}form{grid-template-columns:1fr}.wide{grid-column:auto}.head{align-items:flex-start}}
+</style>
+</head>
+<body>
+<main>
+ <header class="head"><div><h1>💸 मेरा खर्च ट्रैकर</h1><div class="sub">अपनी कमाई और खर्च का आसान हिसाब रखें</div></div><span class="pill">PERSONAL</span></header>
+ <section class="cards">
+  <div class="card"><small>कुल बैलेंस</small><div id="balance" class="amount purple">₹0</div></div>
+  <div class="card"><small>कुल आमदनी</small><div id="income" class="amount green">₹0</div></div>
+  <div class="card"><small>कुल खर्च</small><div id="expense" class="amount red">₹0</div></div>
+ </section>
+ <section class="panel">
+  <h2>नया लेन-देन जोड़ें</h2>
+  <form id="entryForm">
+   <input id="title" placeholder="विवरण (जैसे जेब खर्च)" maxlength="50" required>
+   <input id="amount" type="number" min="1" step="0.01" placeholder="रकम (₹)" required>
+   <select id="type"><option value="expense">खर्च</option><option value="income">आमदनी</option></select>
+   <input id="date" type="date" required>
+   <button class="wide" type="submit">+ जोड़ें</button>
+  </form>
+ </section>
+ <section class="panel">
+  <h2>लेन-देन की सूची</h2>
+  <div class="filters"><select id="filter"><option value="all">सभी लेन-देन</option><option value="income">केवल आमदनी</option><option value="expense">केवल खर्च</option></select><button id="clear" class="del" type="button">सारा डेटा मिटाएँ</button></div>
+  <ul id="list"></ul>
+ </section>
+ <footer>आपका डेटा इसी ब्राउज़र में सेव रहता है।</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const money=n=>new Intl.NumberFormat('hi-IN',{style:'currency',currency:'INR',maximumFractionDigits:2}).format(n);
+let entries=[];
+try{entries=JSON.parse(localStorage.getItem('meraKharcha')||'[]')}catch(e){entries=[]}
+$('date').value=new Date().toISOString().slice(0,10);
+function save(){localStorage.setItem('meraKharcha',JSON.stringify(entries));render()}
+function render(){
+ const income=entries.filter(x=>x.type==='income').reduce((s,x)=>s+x.amount,0);
+ const expense=entries.filter(x=>x.type==='expense').reduce((s,x)=>s+x.amount,0);
+ $('income').textContent=money(income);$('expense').textContent=money(expense);$('balance').textContent=money(income-expense);
+ const shown=entries.filter(x=>$('filter').value==='all'||x.type===$('filter').value).sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+ $('list').innerHTML='';
+ if(!shown.length){$('list').innerHTML='<li class="empty">अभी कोई लेन-देन नहीं है। ऊपर से पहली एंट्री जोड़ें।</li>';return}
+ shown.forEach(x=>{
+  const li=document.createElement('li');li.className='item';
+  const left=document.createElement('div');const name=document.createElement('div');name.className='desc';name.textContent=x.title;
+  const meta=document.createElement('div');meta.className='meta';meta.textContent=(x.type==='income'?'आमदनी':'खर्च')+' • '+x.date;left.append(name,meta);
+  const right=document.createElement('div');right.className='right';
+  const val=document.createElement('span');val.className=x.type==='income'?'green':'red';val.textContent=(x.type==='income'?'+':'−')+money(x.amount);
+  const del=document.createElement('button');del.className='del';del.textContent='हटाएँ';del.setAttribute('aria-label',x.title+' हटाएँ');
+  del.onclick=()=>{entries=entries.filter(y=>y.id!==x.id);save()};right.append(val,del);li.append(left,right);$('list').append(li);
+ });
+}
+$('entryForm').addEventListener('submit',e=>{
+ e.preventDefault();const title=$('title').value.trim(),amount=Number($('amount').value),date=$('date').value;
+ if(!title||!Number.isFinite(amount)||amount<=0||!date)return;
+ entries.push({id:Date.now(),title,amount,type:$('type').value,date});e.target.reset();$('date').value=new Date().toISOString().slice(0,10);save();
+});
+$('filter').addEventListener('change',render);
+$('clear').addEventListener('click',()=>{if(confirm('क्या आप सभी लेन-देन मिटाना चाहते हैं?')){entries=[];save()}});
+render();
+</script>
+</body></html>
